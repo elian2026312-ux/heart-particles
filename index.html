@@ -41,8 +41,8 @@
   var COUNT = Math.round(Math.min(3200, Math.max(1000, (W * H) / 700)));
   var DEPTH = 9;
 
-  // 预渲染发光贴图：粉→红→橙→金 多色相，带白热核心
-  var HUES = [335, 345, 355, 5, 15, 25, 40];
+  // 预渲染发光贴图：霓虹品红/红为主，少量青色闪点
+  var HUES = [185, 195, 320, 335, 345, 355, 5, 15, 25];
   var SPRITE = 64;
   var sprites = HUES.map(function (h) {
     var cv = document.createElement('canvas');
@@ -70,9 +70,9 @@
     var px = cx0 + (p.x - cx0) * u + (Math.random() - 0.5) * 1.4;
     var py = cy0 + (p.y - cy0) * u + (Math.random() - 0.5) * 1.4;
     var pz = p.z * u * 0.55 + (Math.random() - 0.5) * 5;
-    // 颜色：外圈偏粉红，向内偏金橙，模拟熔岩般的层次
+    // 颜色：大部分霓虹粉红，约两成青色闪点提亮
     var depthBias = u * 0.7 + Math.random() * 0.3;
-    var si = Math.min(HUES.length - 1, Math.floor(depthBias * HUES.length));
+    var si = Math.random() < 0.18 ? (Math.random() < 0.5 ? 0 : 1) : 2 + Math.min(6, Math.floor(depthBias * 7));
     particles.push({
       // 目标位置
       tx: px, ty: py, tz: pz,
@@ -136,9 +136,9 @@
 
     // 背景
     var bg = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.5, Math.max(W, H) * 0.75);
-    bg.addColorStop(0, '#2a1030');
-    bg.addColorStop(0.5, '#160a1e');
-    bg.addColorStop(1, '#07030c');
+    bg.addColorStop(0, '#1c0d2e');
+    bg.addColorStop(0.5, '#100820');
+    bg.addColorStop(1, '#040109');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -196,10 +196,14 @@
         }
         pt.x = pt.cx; pt.y = pt.cy; pt.z = pt.cz;
       } else {
-        // 集合后：目标位置轻微波动，整体旋转在后面统一做
-        pt.x = pt.tx + Math.sin(frame * 0.03 + pt.tw) * 0.5;
-        pt.y = pt.ty + Math.cos(frame * 0.027 + pt.tw) * 0.5;
-        pt.z = pt.tz + Math.sin(frame * 0.021 + pt.tw * 1.3) * 0.6;
+        // 集合后：行进波扰动让表面像液体一样流动翻涌
+        var w = frame * 0.055;
+        var wx = Math.sin(pt.ty * 0.85 + w) * 0.8 + Math.sin(pt.tz * 1.4 - w * 1.5) * 0.5;
+        var wy = Math.sin(pt.tx * 0.75 - w * 0.9) * 0.8 + Math.sin(pt.tz * 1.1 + w * 1.2) * 0.5;
+        var wz = Math.sin(pt.tx * 1.15 + w * 1.3) * 0.7 + Math.sin(pt.ty * 0.9 - w * 0.7) * 0.4;
+        pt.x = pt.tx + wx;
+        pt.y = pt.ty + wy;
+        pt.z = pt.tz + wz;
       }
 
       var X = pt.x, Y = pt.y, Z = pt.z;
@@ -226,7 +230,7 @@
       var twk = 0.7 + 0.3 * Math.sin(frame * pt.tws * 60 + pt.tw);
       var alpha = Math.min(0.85, depthFade * twk * 0.85);
       var core = pt.size * scale * 0.11 * persp * (0.8 + 0.4 * twk);
-      var gs = core * 5.2; // 光晕直径
+      var gs = core * 6.0; // 光晕直径
 
       if (sx2 < -gs || sx2 > W + gs || sy2 < -gs || sy2 > H + gs) continue;
 
