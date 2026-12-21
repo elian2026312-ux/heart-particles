@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>给你的心动</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0b0612; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- 心形参数方程 ----------
+  // 经典心形曲线，z 给一个随 t 的起伏形成立体感
+  function heartPoint(t, depth) {
+    var x = 16 * Math.pow(Math.sin(t), 3);
+    var y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    var z = depth * Math.sin(t * 2 + 0.6) + depth * 0.4 * Math.sin(t * 3);
+    return { x: x, y: y, z: z }; // 数学坐标 y 向上，投影时取反正好心尖朝下
+  }
+
+  // ---------- 粒子 ----------
+  var COUNT = Math.round(Math.min(1700, Math.max(700, (W * H) / 1100)));
+  var DEPTH = 9;
+  var particles = [];
+
+  for (var i = 0; i < COUNT; i++) {
+    var t = Math.random() * Math.PI * 2;
+    var p = heartPoint(t, DEPTH);
+    // 从心形中心向边界取随机比例，填充整个心形体积（而非只有轮廓）
+    var u = Math.sqrt(Math.random());           // 面积均匀分布
+    var cx0 = 0, cy0 = 0;                        // 心形内部参考点（原点在心内）
+    var px = cx0 + (p.x - cx0) * u + (Math.random() - 0.5) * 1.2;
+    var py = cy0 + (p.y - cy0) * u + (Math.random() - 0.5) * 1.2;
+    var pz = p.z * u * 0.55 + (Math.random() - 0.5) * 5;
+    particles.push({
+      // 目标位置
+      tx: px, ty: py, tz: pz,
+      // 当前位置：从随机球面散开飞入
+      x: (Math.random() - 0.5) * W * 2.2,
+      y: (Math.random() - 0.5) * H * 2.2,
+      z: (Math.random() - 0.5) * 600,
+      size: 0.8 + Math.random() * 2.2,
+      delay: Math.random() * 90,       // 入场延迟（帧数）
+      tw: Math.random() * Math.PI * 2, // 闪烁相位
+      tws: 0.015 + Math.random() * 0.03,
+      hue: 320 + Math.random() * 45,   // 粉红 ~ 品红
+      cx: 0, cy: 0, cz: 0,             // 入场插值的当前位置
+      arrived: false
+    });
+  }
+
+  // ---------- 背景星尘 ----------
+  var dust = [];
+  for (var d = 0; d < 90; d++) {
+    dust.push({
+      x: Math.random(), y: Math.random(),
+      r: Math.random() * 1.4 + 0.3,
+      s: Math.random() * 0.02 + 0.004,
+      a: Math.random() * 0.35 + 0.08
+    });
+  }
+
+  // ---------- 交互：拖动旋转 / 视差 ----------
+  var rotX = -0.25, autoY = 0;
+  var drag = false, lastX = 0, lastY = 0, tiltX = 0, tiltY = 0;
+
+  canvas.addEventListener('pointerdown', function (e) {
+    drag = true;
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (drag) {
+      var dx = e.clientX - lastX;
+      var dy = e.clientY - lastY;
+      autoY += dx * 0.008;
+      tiltX += dy * 0.002;
+      lastX = e.clientX; lastY = e.clientY;
+    } else {
+      tiltY = (e.clientX / W - 0.5) * 0.25;
+      tiltX = (e.clientY / H - 0.5) * 0.15;
+    }
+  });
+  function endDrag() { drag = false; }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  // ---------- 渲染 ----------
+  var scaleBase = Math.min(W, H) / 34;
+  var frame = 0;
+
+  function render() {
+    frame++;
+    ctx.clearRect(0, 0, W, H);
+
+    // 背景
+    var bg = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.5, Math.max(W, H) * 0.75);
+    bg.addColorStop(0, '#2a1030');
+    bg.addColorStop(0.5, '#160a1e');
+    bg.addColorStop(1, '#07030c');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 星尘
+    ctx.fillStyle = '#fff';
+    for (var i = 0; i < dust.length; i++) {
+      var s = dust[i];
+      s.y -= s.s;
+      if (s.y < 0) s.y = 1;
+      ctx.globalAlpha = s.a * (0.6 + 0.4 * Math.sin(frame * 0.02 + i));
+      ctx.beginPath();
+      ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 心跳缩放 + 自转 + 呼吸
+    var beat = 1 + 0.035 * Math.pow(Math.max(0, Math.sin(frame * 0.045)), 8);
+    var breathe = 1 + 0.02 * Math.sin(frame * 0.012);
+    var bobY = Math.sin(frame * 0.02) * 8;
+
+    var cosY = Math.cos(autoY), sinY = Math.sin(autoY);
+    var cosX = Math.cos(rotX + tiltX), sinX = Math.sin(rotX + tiltX);
+    var cosP = Math.cos(tiltY), sinP = Math.sin(tiltY);
+
+    var cx = W / 2, cy = H / 2 + bobY;
+    var scale = scaleBase * beat * breathe;
+    var fov = 320;
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (var i = 0; i < particles.length; i++) {
+      var pt = particles[i];
+
+      // 入场：延迟后从散点缓动飞向目标，约 1.8s 集合完毕
+      if (!pt.arrived) {
+        if (pt.cx === 0 && pt.cy === 0 && pt.cz === 0) {
+          pt.cx = pt.x; pt.cy = pt.y; pt.cz = pt.z;
+        }
+        if (frame > pt.delay) {
+          var kk = Math.min(1, (frame - pt.delay) / 110);
+          var ease = 1 - Math.pow(1 - kk, 3);
+          pt.cx += (pt.tx - pt.cx) * (0.04 + 0.1 * ease);
+          pt.cy += (pt.ty - pt.cy) * (0.04 + 0.1 * ease);
+          pt.cz += (pt.tz - pt.cz) * (0.04 + 0.1 * ease);
+          if (kk >= 1 && Math.abs(pt.cx - pt.tx) < 0.5) pt.arrived = true;
+        }
+        pt.x = pt.cx; pt.y = pt.cy; pt.z = pt.cz;
+      } else {
+        // 集合后：目标位置轻微波动，整体旋转在后面统一做
+        pt.x = pt.tx + Math.sin(frame * 0.03 + pt.tw) * 0.5;
+        pt.y = pt.ty + Math.cos(frame * 0.027 + pt.tw) * 0.5;
+        pt.z = pt.tz + Math.sin(frame * 0.021 + pt.tw * 1.3) * 0.6;
+      }
+
+      var X = pt.x, Y = pt.y, Z = pt.z;
+
+      // 旋转 Y
+      var x1 = X * cosY + Z * sinY;
+      var z1 = -X * sinY + Z * cosY;
+      var y1 = Y;
+      // 旋转 X
+      var y2 = y1 * cosX - z1 * sinX;
+      var z2 = y1 * sinX + z1 * cosX;
+      var x2 = x1;
+      // 视差倾斜（绕屏幕中心的小角度）
+      var x3 = x2 * cosP - y2 * sinP;
+      var y3 = x2 * sinP + y2 * cosP;
+      var z3 = z2;
+
+      var persp = fov / (fov + z3 + 60);
+      var sx2 = cx + x3 * scale * persp;
+      var sy2 = cy - y3 * scale * persp;
+      var depthFade = Math.max(0.15, 0.45 + 0.55 * ((z3 + DEPTH * 2) / (DEPTH * 4)));
+
+      // 闪烁
+      var twk = 0.65 + 0.35 * Math.sin(frame * pt.tws * 60 + pt.tw);
+      var alpha = Math.min(0.7, depthFade * twk * 0.7);
+      var r = pt.size * scale * 0.09 * persp * (0.8 + 0.4 * twk);
+
+      if (sx2 < -20 || sx2 > W + 20 || sy2 < -20 || sy2 > H + 20) continue;
+
+      var hue = pt.hue;
+      ctx.fillStyle = 'hsla(' + hue + ',95%,62%,' + alpha.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(sx2, sy2, Math.max(0.4, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // 轻微暗角
+    var v = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.8);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, W, H);
+
+    // 未拖动时缓慢自转，拖动结束后倾斜回弹
+    if (!drag) {
+      autoY += 0.0035;
+      tiltX *= 0.96;
+      tiltY *= 0.96;
+    }
+
+    requestAnimationFrame(render);
+  }
+  render();
+})();
+</script>
+</body>
+</html>
