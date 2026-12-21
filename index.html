@@ -38,8 +38,27 @@
   }
 
   // ---------- 粒子 ----------
-  var COUNT = Math.round(Math.min(1700, Math.max(700, (W * H) / 1100)));
+  var COUNT = Math.round(Math.min(3200, Math.max(1000, (W * H) / 700)));
   var DEPTH = 9;
+
+  // 预渲染发光贴图：粉→红→橙→金 多色相，带白热核心
+  var HUES = [335, 345, 355, 5, 15, 25, 40];
+  var SPRITE = 64;
+  var sprites = HUES.map(function (h) {
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = SPRITE;
+    var g = cv.getContext('2d');
+    var grad = g.createRadialGradient(SPRITE / 2, SPRITE / 2, 0, SPRITE / 2, SPRITE / 2, SPRITE / 2);
+    grad.addColorStop(0, 'hsla(' + h + ',100%,88%,1)');
+    grad.addColorStop(0.12, 'hsla(' + h + ',100%,72%,0.95)');
+    grad.addColorStop(0.35, 'hsla(' + h + ',95%,58%,0.45)');
+    grad.addColorStop(0.65, 'hsla(' + h + ',95%,50%,0.12)');
+    grad.addColorStop(1, 'hsla(' + h + ',95%,50%,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, SPRITE, SPRITE);
+    return cv;
+  });
+
   var particles = [];
 
   for (var i = 0; i < COUNT; i++) {
@@ -48,9 +67,12 @@
     // 从心形中心向边界取随机比例，填充整个心形体积（而非只有轮廓）
     var u = Math.sqrt(Math.random());           // 面积均匀分布
     var cx0 = 0, cy0 = 0;                        // 心形内部参考点（原点在心内）
-    var px = cx0 + (p.x - cx0) * u + (Math.random() - 0.5) * 1.2;
-    var py = cy0 + (p.y - cy0) * u + (Math.random() - 0.5) * 1.2;
+    var px = cx0 + (p.x - cx0) * u + (Math.random() - 0.5) * 1.4;
+    var py = cy0 + (p.y - cy0) * u + (Math.random() - 0.5) * 1.4;
     var pz = p.z * u * 0.55 + (Math.random() - 0.5) * 5;
+    // 颜色：外圈偏粉红，向内偏金橙，模拟熔岩般的层次
+    var depthBias = u * 0.7 + Math.random() * 0.3;
+    var si = Math.min(HUES.length - 1, Math.floor(depthBias * HUES.length));
     particles.push({
       // 目标位置
       tx: px, ty: py, tz: pz,
@@ -58,11 +80,11 @@
       x: (Math.random() - 0.5) * W * 2.2,
       y: (Math.random() - 0.5) * H * 2.2,
       z: (Math.random() - 0.5) * 600,
-      size: 0.8 + Math.random() * 2.2,
-      delay: Math.random() * 90,       // 入场延迟（帧数）
+      size: 0.9 + Math.random() * 2.4,
+      delay: Math.random() * 80,       // 入场延迟（帧数）
       tw: Math.random() * Math.PI * 2, // 闪烁相位
-      tws: 0.015 + Math.random() * 0.03,
-      hue: 320 + Math.random() * 45,   // 粉红 ~ 品红
+      tws: 0.012 + Math.random() * 0.025,
+      si: si,
       cx: 0, cy: 0, cz: 0,             // 入场插值的当前位置
       arrived: false
     });
@@ -146,6 +168,14 @@
     var scale = scaleBase * beat * breathe;
     var fov = 320;
 
+    // 心形背后的暖色光晕
+    var hg = ctx.createRadialGradient(cx, cy, 0, cx, cy, scale * 24);
+    hg.addColorStop(0, 'rgba(255,90,150,0.12)');
+    hg.addColorStop(0.6, 'rgba(255,60,120,0.05)');
+    hg.addColorStop(1, 'rgba(255,60,120,0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, 0, W, H);
+
     ctx.globalCompositeOperation = 'lighter';
 
     for (var i = 0; i < particles.length; i++) {
@@ -193,19 +223,18 @@
       var depthFade = Math.max(0.15, 0.45 + 0.55 * ((z3 + DEPTH * 2) / (DEPTH * 4)));
 
       // 闪烁
-      var twk = 0.65 + 0.35 * Math.sin(frame * pt.tws * 60 + pt.tw);
-      var alpha = Math.min(0.7, depthFade * twk * 0.7);
-      var r = pt.size * scale * 0.09 * persp * (0.8 + 0.4 * twk);
+      var twk = 0.7 + 0.3 * Math.sin(frame * pt.tws * 60 + pt.tw);
+      var alpha = Math.min(0.85, depthFade * twk * 0.85);
+      var core = pt.size * scale * 0.11 * persp * (0.8 + 0.4 * twk);
+      var gs = core * 5.2; // 光晕直径
 
-      if (sx2 < -20 || sx2 > W + 20 || sy2 < -20 || sy2 > H + 20) continue;
+      if (sx2 < -gs || sx2 > W + gs || sy2 < -gs || sy2 > H + gs) continue;
 
-      var hue = pt.hue;
-      ctx.fillStyle = 'hsla(' + hue + ',95%,62%,' + alpha.toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.arc(sx2, sy2, Math.max(0.4, r), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprites[pt.si], sx2 - gs / 2, sy2 - gs / 2, gs, gs);
     }
     ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
 
     // 轻微暗角
     var v = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.8);
