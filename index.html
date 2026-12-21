@@ -240,6 +240,18 @@
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
+    // 顶部文字
+    var msg = 'syn是扎啤';
+    var fs = Math.min(W, H) * 0.055;
+    ctx.font = '600 ' + fs + 'px "PingFang SC", "Microsoft YaHei", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(255,120,170,0.9)';
+    ctx.shadowBlur = fs * 0.35;
+    ctx.fillStyle = 'rgba(255,235,240,0.95)';
+    ctx.fillText(msg, cx, cy - scale * 14);
+    ctx.shadowBlur = 0;
+
     // 轻微暗角
     var v = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.8);
     v.addColorStop(0, 'rgba(0,0,0,0)');
