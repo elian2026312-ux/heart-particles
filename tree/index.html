@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>星光极夜圣诞树 · Starlight Noel 3D</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="./assets/index-CdSTJpZA.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CUmjwIDH.css">
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <video id="video" playsinline muted hidden></video>
+
+    <div id="hud">
+      <header class="title font-script">
+        <span class="title-eyebrow" aria-hidden="true">✦ STARLIGHT NOEL ✦</span>
+        <h1 id="blessing-title">Merry Christmas</h1>
+        <div class="title-divider" aria-hidden="true">
+          <span class="divider-line"></span>
+          <span class="divider-star">✦</span>
+          <span class="divider-line"></span>
+        </div>
+        <p id="blessing-subtitle">愿今夜极光与星尘，为你点亮冬日浪漫</p>
+      </header>
+
+      <div class="top-bar">
+        <div class="status-cluster">
+          <button id="cam-status" class="chip action-chip loading" type="button" title="点击开启或关闭手势识别 (快捷键 G)">
+            <i></i><b>正在加载手势模型…</b>
+          </button>
+          <button id="theme-chip" class="chip action-chip" type="button" title="切换配色主题 (快捷键 1)">
+            <span class="swatch" id="theme-swatch"></span>
+            <b id="theme-name">炽金红韵</b>
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <button id="btn-gesture" class="tool-btn active" type="button" title="开启 / 关闭手势识别 (快捷键 G)">
+            <span>📷</span><span>手势</span>
+          </button>
+          <button id="btn-audio" class="tool-btn" type="button" title="开关八音盒与烟花音效 (快捷键 M)">
+            <span>🔇</span><span>音效</span>
+          </button>
+          <button id="btn-preview" class="tool-btn" type="button" title="显示/隐藏手势骨架预览窗">
+            <span>🖐️</span><span>手势窗</span>
+          </button>
+          <button id="btn-wish" class="tool-btn" type="button" title="定制顶部祝福语">
+            <span>✏️</span><span>祝福语</span>
+          </button>
+          <button id="btn-capture" class="tool-btn" type="button" title="导出无界面高清壁纸 PNG (快捷键 P)">
+            <span>📸</span><span>存壁纸</span>
+          </button>
+          <button id="btn-hide-hud" class="tool-btn" type="button" title="隐藏全部面板 (快捷键 H)">
+            <span>👁️</span><span>隐界面</span>
+          </button>
+        </div>
+      </div>
+
+      <aside class="guide">
+        <div class="guide-row" data-g="FIST"><span class="ico">✊</span><span>握拳 · 聚成圣诞树</span></div>
+        <div class="guide-row" data-g="OPEN"><span class="ico">🖐️</span><span>张开手掌 · 化作星云</span></div>
+        <div class="guide-row" data-g="GRAB"><span class="ico">↔️</span><span>手在画面左右侧 · 旋转视角</span></div>
+        <div class="guide-row" data-g="PINCH"><span class="ico">👌</span><span>捏合上下移 · 缩放镜头</span></div>
+        <div class="guide-row" data-g="ONE"><span class="ico">☝️</span><span>一根手指 · 切换配色</span></div>
+        <div class="guide-row" data-g="TWO"><span class="ico">✌️</span><span>两根手指 · 飘雪开关</span></div>
+        <div class="guide-row" data-g="THREE"><span class="ico">3️⃣</span><span>三根手指 · 烟花表演</span></div>
+        <div class="guide-row" data-g="ROCK"><span class="ico">🤘</span><span>食指+小指 · 星愿双联烟花</span></div>
+        <div class="quick-actions">
+          <button id="act-form" type="button" title="快捷键 Space">聚/散</button>
+          <button id="act-snow" type="button" title="快捷键 2">飘雪</button>
+          <button id="act-fw" type="button" title="快捷键 3">烟花</button>
+          <button id="act-wish-burst" type="button" title="快捷键 4">星愿</button>
+        </div>
+        <p class="keys">键盘：空格 聚散 · 1/2/3/4 配色/雪/烟花/星愿 · G 开关手势 · M 音效 · H 隐界面</p>
+      </aside>
+
+      <div id="hand-preview-box" class="hand-preview hidden">
+        <canvas id="hand-canvas" width="200" height="150"></canvas>
+        <span class="preview-tag">本地手势识别 · 画面不上传</span>
+      </div>
+
+      <div id="gesture-indicator" class="gesture-indicator">
+        <span class="g-ico"></span>
+        <span class="g-name"></span>
+      </div>
+
+      <div id="toast" class="toast"></div>
+    </div>
+
+    <button id="restore-hud-btn" class="restore-hud hidden" type="button" title="恢复操作面板 (快捷键 H)">
+      显示面板 (H)
+    </button>
+
+    <div id="wish-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="wish-modal-title">
+      <div class="modal-card">
+        <h2 id="wish-modal-title">定制你的圣诞祝福</h2>
+        <div class="preset-block">
+          <span class="preset-label">创意字体风格</span>
+          <div id="font-presets" class="preset-list"></div>
+        </div>
+        <div class="preset-block">
+          <span class="preset-label">灵感文案（点击一键套用）</span>
+          <div id="wish-presets" class="preset-list"></div>
+        </div>
+        <label class="field">
+          <span>顶部主标题</span>
+          <input id="input-title" type="text" maxlength="40" placeholder="Merry Christmas" />
+        </label>
+        <label class="field">
+          <span>副标题寄语</span>
+          <input id="input-subtitle" type="text" maxlength="60" placeholder="愿今夜极光与星尘，为你点亮冬日浪漫" />
+        </label>
+        <div class="modal-actions">
+          <button id="btn-copy-share" type="button" class="btn-secondary">复制专属分享链接</button>
+          <div class="modal-right">
+            <button id="btn-wish-reset" type="button" class="btn-ghost">恢复默认</button>
+            <button id="btn-wish-cancel" type="button" class="btn-ghost">取消</button>
+            <button id="btn-wish-save" type="button" class="btn-primary">保存应用</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
